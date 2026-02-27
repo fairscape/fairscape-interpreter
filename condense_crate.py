@@ -122,25 +122,29 @@ def compute_provenance_signature(
     were involved.
 
     The signature is a recursive tuple:
-        (format, ((software_ids, (input_signatures, ...)), ...))
+        (format, schema_ids, ((software_ids, (input_signatures, ...)), ...))
 
-    Leaf nodes (no generatedBy) produce: (format, None)
+    Leaf nodes (no generatedBy) produce: (format, schema_ids, None)
+
+    schema_ids is a tuple of evi:Schema @id references (empty tuple if none).
+    Two datasets with no schema both produce () and thus match.
     """
     if dataset_id in cache:
         return cache[dataset_id]
 
     dataset = index.get(dataset_id)
     if dataset is None:
-        sig = ("unknown", None)
+        sig = ("unknown", (), None)
         cache[dataset_id] = sig
         return sig
 
     fmt = dataset.get("format", "unknown")
+    schema_ids = tuple(sorted(get_id_list(dataset, "evi:Schema")))
 
     gen_comp_ids = get_generatedby_ids(dataset)
 
     if not gen_comp_ids:
-        sig = (fmt, None)
+        sig = (fmt, schema_ids, None)
     else:
         comp_sigs = []
         for comp_id in sorted(gen_comp_ids):
@@ -161,7 +165,7 @@ def compute_provenance_signature(
 
             comp_sigs.append((sw_ids, input_sigs))
 
-        sig = (fmt, tuple(sorted(comp_sigs)))
+        sig = (fmt, schema_ids, tuple(sorted(comp_sigs)))
 
     cache[dataset_id] = sig
     return sig
@@ -199,8 +203,8 @@ def traverse_and_condense(
 
     root = index[root_id]
 
-    # Find output datasets from root's hasPart (all direct parts are outputs
-    # or software or computations we need to trace)
+    # Separate EVI:outputs from hasPart for condensation
+    output_ids = get_id_list(root, "EVI:outputs")
     part_ids = get_id_list(root, "hasPart", "EVI:outputs")
 
     # Always keep structural nodes
@@ -211,6 +215,41 @@ def traverse_and_condense(
     group_nodes: list[dict] = []
     comp_updates: dict[str, list[tuple[list[str], str]]] = defaultdict(list)
     sig_cache: dict[str, tuple] = {}
+
+    # Pre-pass: condense repetitive top-level outputs
+    output_dataset_ids = [
+        oid for oid in output_ids
+        if oid in index and is_dataset(index[oid])
+    ]
+    if len(output_dataset_ids) > threshold:
+        sig_to_ids: dict[tuple, list[str]] = defaultdict(list)
+        for ds_id in output_dataset_ids:
+            sig = compute_provenance_signature(ds_id, index, sig_cache)
+            sig_to_ids[sig].append(ds_id)
+
+        for sig, member_ids in sig_to_ids.items():
+            if len(member_ids) > threshold:
+                representative_id = sorted(member_ids)[0]
+                non_rep_ids = [mid for mid in member_ids
+                               if mid != representative_id]
+                collapsed_ids.update(non_rep_ids)
+
+                for mid in non_rep_ids:
+                    _collect_exclusive_backward(
+                        mid, representative_id, index, collapsed_ids,
+                    )
+
+                group = {
+                    "consuming_comp_id": root_id,
+                    "signature": sig,
+                    "member_ids": member_ids,
+                    "representative_id": representative_id,
+                }
+                group_node = create_dataset_group_node(group, index, max_member_ids)
+                group_nodes.append(group_node)
+                comp_updates[root_id].append(
+                    (member_ids, group_node["@id"])
+                )
 
     # Backward traversal
     visited: set[str] = set()
@@ -404,19 +443,24 @@ def create_dataset_group_node(
     sig = group["signature"]
 
     # Extract common software from the signature
+    # Signature shape: (format, schema_ids, comp_sigs_or_None)
     common_sw_ids = []
-    if sig[1]:  # has computation signatures
-        for comp_sig in sig[1]:
+    if sig[2]:  # has computation signatures
+        for comp_sig in sig[2]:
             sw_ids, _ = comp_sig
             common_sw_ids.extend(sw_ids)
     common_sw_ids = sorted(set(common_sw_ids))
 
     fmt = sig[0]
 
-    # Generate a group @id based on the consuming computation
-    consuming_comp = index.get(group["consuming_comp_id"], {})
-    comp_name = consuming_comp.get("name", "unknown").lower().replace(" ", "-")
-    group_id = f"ark:group/{comp_name}-{fmt.replace('/', '_').lstrip('.')}-inputs"
+    # Generate a group @id based on the consuming entity
+    consuming_node = index.get(group["consuming_comp_id"], {})
+    if is_rocrate_root(consuming_node):
+        crate_name = consuming_node.get("name", "unknown").lower().replace(" ", "-")
+        group_id = f"ark:group/{crate_name}-{fmt.replace('/', '_').lstrip('.')}-outputs"
+    else:
+        comp_name = consuming_node.get("name", "unknown").lower().replace(" ", "-")
+        group_id = f"ark:group/{comp_name}-{fmt.replace('/', '_').lstrip('.')}-inputs"
 
     # Build software name list for description
     sw_names = []
@@ -430,7 +474,10 @@ def create_dataset_group_node(
     if sw_names:
         description += f" All processed by {', '.join(sw_names)}."
 
-    return {
+    # Extract common schema from the signature
+    schema_ids = list(sig[1]) if sig[1] else []
+
+    node = {
         "@id": group_id,
         "@type": ["prov:Entity", "https://w3id.org/EVI#DatasetGroup"],
         "name": f"{representative.get('name', fmt + ' files')} (and {count - 1} similar)",
@@ -443,6 +490,11 @@ def create_dataset_group_node(
         "evi:provenanceSignature": str(sig),
         "evi:memberIds": _truncate_member_ids(sorted(member_ids), max_member_ids),
     }
+
+    if schema_ids:
+        node["evi:commonSchema"] = [make_id_ref(sid) for sid in schema_ids]
+
+    return node
 
 
 def _truncate_member_ids(ids: list[str], max_ids: int) -> list[str]:
@@ -539,6 +591,16 @@ def condense_graph(
                 for gn in group_nodes:
                     kept.append(make_id_ref(gn["@id"]))
                 node["hasPart"] = kept
+
+            # Update EVI:outputs for top-level output condensation
+            if node_id in comp_updates:
+                for member_ids, group_id in comp_updates[node_id]:
+                    member_set = set(member_ids)
+                    if "EVI:outputs" in node and node["EVI:outputs"]:
+                        kept = [ref for ref in node["EVI:outputs"]
+                                if ref.get("@id") not in member_set]
+                        kept.append(make_id_ref(group_id))
+                        node["EVI:outputs"] = kept
 
         new_graph.append(node)
 

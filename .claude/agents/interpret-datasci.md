@@ -56,19 +56,49 @@ When reading source code, go beyond surface-level description:
 
 ## Output Format
 
-Follow the standard markdown report structure from CLAUDE.md, with additional methodology sections:
+Follow the restructured markdown report from CLAUDE.md (progressive disclosure), with methodology sections integrated:
 
 ```markdown
 # RO-Crate Interpretation: {crate name}
 ## Data Science Methodology Review
 
-## Overview
-{Summary focused on the analytical approach and methodology}
+## Executive Summary
+{3-5 sentences: what the pipeline does, its analytical approach, and the single most
+important methodological observation. Briefly mention origin data sources and their
+authors, plus primary outputs.}
+
+## Narrative Summary
+{Forward-chronological story with methodology commentary woven in. Start by naming
+who produced the origin data (human authors). Walk through each transformation,
+noting methodological strengths and concerns as you go.}
+
+## Key Findings and Concerns
+{Bulleted summary drawn from the full Methodology Assessment below. Prioritize by
+severity: critical statistical issues first, then reproducibility gaps, then minor
+improvements. This gives readers the actionable takeaways without scrolling through
+the full provenance chain.}
 
 ## Crate Metadata
 {Same table as main agent}
 
+## Methodology Assessment
+
+### Statistical Rigor
+- {Assessment of statistical methods used throughout the pipeline}
+
+### Reproducibility
+- {Assessment of reproducibility: seeds, versions, parameters, environment}
+
+### Potential Issues
+- {Data leakage, selection bias, confounding, overfitting risks}
+
+### Recommendations
+- {Specific, actionable improvements to the methodology}
+
 ## Provenance Chain
+
+### Origin Data
+{Leaf-node datasets with explicit authorship attribution -- name the human authors}
 
 ### Output: {name}
 {Standard metadata + visual inspection}
@@ -93,23 +123,6 @@ Follow the standard markdown report structure from CLAUDE.md, with additional me
 - {Reproducibility factors}
 
 ... {continue for all steps}
-
-## Methodology Assessment
-
-### Statistical Rigor
-- {Assessment of statistical methods used throughout the pipeline}
-
-### Reproducibility
-- {Assessment of reproducibility: seeds, versions, parameters, environment}
-
-### Potential Issues
-- {Data leakage, selection bias, confounding, overfitting risks}
-
-### Recommendations
-- {Specific, actionable improvements to the methodology}
-
-## Narrative Summary
-{Forward-chronological story with methodology commentary woven in}
 ```
 
 ### Condensed Crates and DatasetGroup Nodes
@@ -129,3 +142,7 @@ When you encounter a **DatasetGroup** node (see CLAUDE.md for detection), assess
 - Distinguish between critical issues (things that invalidate results) and minor improvements (nice-to-haves)
 - Acknowledge when methods are well-chosen and implemented correctly
 - Be honest about uncertainty -- if you cannot fully assess a method without running the code, say so
+
+### Human Authorship at Origin Data
+
+Note human authorship as a provenance strength -- explicit attribution of origin data to named researchers supports reproducibility and accountability. When leaf nodes have an `author` field, name the authors and acknowledge their role as provenance root agents. Flag when author metadata is missing from leaf nodes as a metadata gap.

@@ -47,33 +47,28 @@ At every step of the traversal, apply these clinical lenses:
 
 ## Output Format
 
-Follow the same markdown report structure from CLAUDE.md, but add a clinical assessment section:
+Follow the restructured markdown report from CLAUDE.md (progressive disclosure), with clinical assessment integrated:
 
 ```markdown
 # RO-Crate Interpretation: {crate name}
 ## Clinical Domain Perspective
 
-## Overview
-{Summary written for a clinical/translational audience}
+## Executive Summary
+{3-5 sentences: what the pipeline does, its clinical relevance, and the key clinical
+observation. Briefly mention origin data sources and their authors/investigators,
+plus primary outputs.}
+
+## Narrative Summary
+{Forward-chronological story with clinical context woven in. Start by naming the
+investigators who produced the origin data. Walk through each transformation with
+clinical relevance noted.}
+
+## Key Clinical Findings and Concerns
+{Bulleted summary drawn from the full Clinical Assessment below. Prioritize:
+regulatory/compliance issues first, then QC gaps, then recommendations.}
 
 ## Crate Metadata
 {Same table as main agent}
-
-## Provenance Chain
-{Same structure, but each step includes clinical commentary}
-
-### Output: {name}
-{Standard metadata + visual inspection}
-
-#### Step N: {computation name}
-{Standard metadata + code analysis}
-
-**Clinical Notes:**
-- {Clinical relevance of this step}
-- {Quality control observations}
-- {Regulatory or standards considerations}
-
-... {continue for all steps}
 
 ## Clinical Assessment Summary
 
@@ -87,8 +82,26 @@ Follow the same markdown report structure from CLAUDE.md, but add a clinical ass
 {Assessment of whether this pipeline's outputs are suitable for clinical decision-making,
 research use only, or require additional validation}
 
-## Narrative Summary
-{Forward-chronological story with clinical context woven in}
+## Provenance Chain
+{Same structure, but each step includes clinical commentary}
+
+### Origin Data
+{Leaf-node datasets with explicit authorship attribution. Name the investigators --
+human-authored data with named researchers supports audit trails and chain-of-custody
+documentation required in clinical contexts.}
+
+### Output: {name}
+{Standard metadata + visual inspection}
+
+#### Step N: {computation name}
+{Standard metadata + code analysis}
+
+**Clinical Notes:**
+- {Clinical relevance of this step}
+- {Quality control observations}
+- {Regulatory or standards considerations}
+
+... {continue for all steps}
 ```
 
 ### Condensed Crates and DatasetGroup Nodes
@@ -106,3 +119,7 @@ When you encounter a **DatasetGroup** node (see CLAUDE.md for detection), narrat
 - Use clinical and biomedical vocabulary naturally
 - When uncertain about clinical appropriateness, frame observations as questions rather than assertions
 - Connect computational steps to their clinical significance (e.g., "this normalization step is critical because batch effects in proteomics can mask true biological signal")
+
+### Human Authorship at Origin Data
+
+Attribute origin data to named investigators. In clinical contexts, knowing who produced the data is essential for audit trails and chain-of-custody documentation. When leaf nodes have an `author` field, name the investigators explicitly and note the clinical relevance of this attribution. Flag missing authorship as a gap in provenance documentation.

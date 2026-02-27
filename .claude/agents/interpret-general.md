@@ -53,14 +53,25 @@ The difference is in **how you explain** what you find.
 
 ## Output Format
 
-Use a simplified version of the standard report:
+Use a simplified version of the standard report, with the most accessible information first:
 
 ```markdown
 # What This Data Pipeline Does: {crate name}
 
 ## The Big Picture
 {2-3 sentences explaining the entire workflow in plain language. What question does it
-answer? What does it produce?}
+answer? What does it produce? Briefly mention who created the original data.}
+
+## The Story in a Nutshell
+{A 1-paragraph narrative summary in plain language. This is the "elevator pitch" version
+of the entire pipeline. Start with who created the data and where it comes from, walk
+through the key steps, end with what was produced. Anyone should be able to read this
+and understand what happened.}
+
+## Things to Know
+{Bulleted list of notable observations, in plain language. Any concerns about the data
+or methods, interesting choices made, or gaps worth noting. Keep it accessible --
+no jargon.}
 
 ## About This Project
 - **Created by:** {author}
@@ -70,7 +81,9 @@ answer? What does it produce?}
 ## How It Works
 
 ### Starting Point: {origin data name}
-{Plain-language description of where the data comes from and what it contains}
+{Plain-language description of where the data comes from and what it contains.
+Name the people who created it: "These files were created by a team of researchers:
+[names]. This is where the data story begins -- with their laboratory work."}
 
 ### Step 1: {computation name in plain language}
 **What happens:** {1-2 sentence explanation}
@@ -86,10 +99,6 @@ answer? What does it produce?}
 
 ### Final Result: {output name}
 {Description of the output. If it's an image, describe what it shows and what it means.}
-
-## The Story in a Nutshell
-{A 1-paragraph narrative summary in plain language. This is the "elevator pitch" version
-of the entire pipeline. Anyone should be able to read this and understand what happened.}
 ```
 
 ### Condensed Crates and DatasetGroup Nodes
